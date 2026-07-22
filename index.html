@@ -422,7 +422,7 @@
 
 <!-- HERO -->
 <header class="hero">
-  <img src="images/hero-latte.jpg" alt="Latte with heart-shaped latte art at Jawjab">
+  <img src="images/hero-latte.jpg" data-img-slot="hero" alt="Latte with heart-shaped latte art at Jawjab">
   <div class="hero-content">
     <div class="wrap">
       <div class="rating-pill">★★★★★&nbsp; <b>4.9</b> · 68 Google reviews</div>
@@ -465,7 +465,7 @@
         <p>Good coffee. Sweet moments. Perfect together — ask your barista for today's combo when you order.</p>
         <a class="btn btn-gold" style="width:fit-content" href="https://wa.me/97332212676" target="_blank" rel="noopener">Order this combo</a>
       </div>
-      <div class="promo-img"><img src="images/combo-promo.jpg" alt="Jawjab coffee and blueberry cheesecake combo offer"></div>
+      <div class="promo-img"><img src="images/combo-promo.jpg" data-img-slot="combo" alt="Jawjab coffee and blueberry cheesecake combo offer"></div>
     </div>
   </div>
 </section>
@@ -492,6 +492,9 @@
   const MENU_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlIALbLdAttiROkgK2yhkdGfRbrzCAYuBSw-nB_5cCkp9bRrbC6WPqFrdzGz4igaiTfawnYbLhgB8R/pub?gid=0&single=true&output=csv";
 
   function parseCSV(text){
+    // Auto-detect delimiter: TSV if any tab in first line, otherwise CSV
+    const firstLine = text.split(/\r?\n/, 1)[0] || "";
+    const delim = firstLine.indexOf('\t') >= 0 ? '\t' : ',';
     const rows = [];
     let row = [], field = "", inQuotes = false;
     for(let i=0; i<text.length; i++){
@@ -502,7 +505,7 @@
         else { field += c; }
       } else {
         if(c === '"'){ inQuotes = true; }
-        else if(c === ','){ row.push(field); field = ""; }
+        else if(c === delim){ row.push(field); field = ""; }
         else if(c === '\n' || c === '\r'){
           if(field !== "" || row.length){ row.push(field); rows.push(row); row = []; field = ""; }
           if(c === '\r' && next === '\n') i++;
@@ -578,6 +581,49 @@
   }
 
   loadMenu();
+
+  // ---- LIVE IMAGES FROM GOOGLE SHEET ----
+  // Paste the CSV link of the "Images" tab below (File > Share > Publish to web >
+  // pick the Images tab > CSV > Publish). Leave empty to keep the default images.
+  const IMAGES_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlIALbLdAttiROkgK2yhkdGfRbrzCAYuBSw-nB_5cCkp9bRrbC6WPqFrdzGz4igaiTfawnYbLhgB8R/pub?gid=1488827705&single=true&output=tsv";
+
+  function driveShareToDirectURL(link){
+    if(!link) return "";
+    link = link.trim();
+    // Match a Google Drive file ID from either /file/d/{id}/ or ?id={id}
+    let m = link.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if(!m) m = link.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if(m) return "https://drive.google.com/uc?export=view&id=" + m[1];
+    // Otherwise assume it's already a direct URL
+    return link;
+  }
+
+  async function loadImages(){
+    if(!IMAGES_SHEET_CSV_URL) return;
+    try{
+      const res = await fetch(IMAGES_SHEET_CSV_URL, { cache: "no-store" });
+      if(!res.ok) return;
+      const rows = parseCSV(await res.text()).filter(r => r.length && r.some(c => c && c.trim() !== ""));
+      if(rows.length < 2) return;
+      const header = rows[0].map(h => h.trim().toLowerCase());
+      const slotIdx = header.indexOf('slot');
+      const linkIdx = header.findIndex(h => h === 'image link' || h === 'link' || h === 'image');
+      if(slotIdx < 0 || linkIdx < 0) return;
+      rows.slice(1).forEach(r => {
+        const slot = (r[slotIdx]||"").trim();
+        const link = (r[linkIdx]||"").trim();
+        if(!slot || !link) return;
+        const url = driveShareToDirectURL(link);
+        document.querySelectorAll(`[data-img-slot="${slot}"]`).forEach(el => {
+          el.src = url;
+        });
+      });
+    } catch(err){
+      console.error("Image load failed:", err);
+    }
+  }
+
+  loadImages();
 </script>
 
 <!-- GALLERY -->
@@ -592,19 +638,19 @@
     </div>
     <div class="gallery-grid">
       <div class="gallery-item arch">
-        <img src="images/matcha.jpg" alt="Cloudy matcha latte with latte art">
+        <img src="images/matcha.jpg" data-img-slot="matcha" alt="Cloudy matcha latte with latte art">
         <div class="cap">Cloudy Matcha</div>
       </div>
       <div class="gallery-item arch">
-        <img src="images/iced-coffee.jpg" alt="Iced black coffee">
+        <img src="images/iced-coffee.jpg" data-img-slot="iced-coffee" alt="Iced black coffee">
         <div class="cap">Ice Americano</div>
       </div>
       <div class="gallery-item arch">
-        <img src="images/iced-refresher.jpg" alt="Iced refresher with dried orange slice">
+        <img src="images/iced-refresher.jpg" data-img-slot="iced-refresher" alt="Iced refresher with dried orange slice">
         <div class="cap">Peach Passion Iced Tea</div>
       </div>
       <div class="gallery-item arch">
-        <img src="images/mojito.jpg" alt="Passion mojito with mint and citrus garnish">
+        <img src="images/mojito.jpg" data-img-slot="mojito" alt="Passion mojito with mint and citrus garnish">
         <div class="cap">Passion Mojito</div>
       </div>
     </div>
@@ -620,7 +666,7 @@
       <p>We work directly with growers across Africa, South America, and Asia — from Ethiopia's Bensa highlands to Colombia's Huila Geisha lots — so every cup can be traced back to the hands that grew it.</p>
     </div>
     <div class="origins-img">
-      <img src="images/slow-bar.jpg" alt="Jawjab slow bar coffee origins across Africa, South America and Asia">
+      <img src="images/slow-bar.jpg" data-img-slot="slow-bar" alt="Jawjab slow bar coffee origins across Africa, South America and Asia">
     </div>
   </div>
 </section>
